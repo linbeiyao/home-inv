@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>电子元件库 - 货格视图</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, "Microsoft YaHei", sans-serif; background: #f0f2f5; color: #333; padding: 20px; }
+
+.header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
+.header h1 { font-size: 20px; color: #1a1a1a; }
+.header h1 small { font-size: 13px; color: #888; font-weight: normal; }
+
+.toolbar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+.toolbar input, .toolbar select { padding: 6px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 13px; }
+.toolbar input { flex: 1; min-width: 150px; }
+
+.box-section { margin-bottom: 28px; }
+.box-title { font-size: 15px; font-weight: 600; margin-bottom: 10px; color: #333; display: flex; align-items: center; gap: 8px; }
+.box-title .badge { font-size: 11px; background: #e8f4fd; color: #1677ff; padding: 1px 8px; border-radius: 10px; font-weight: normal; }
+.row-label { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.row-label span { font-size: 11px; color: #999; width: 24px; text-align: right; flex-shrink: 0; }
+
+.grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-bottom: 10px; }
+.cell {
+  background: #fff; border: 1px solid #e8e8e8; border-radius: 8px; padding: 8px 6px;
+  min-height: 72px; display: flex; flex-direction: column; cursor: pointer;
+  transition: all 0.15s; position: relative;
+}
+.cell:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: translateY(-1px); }
+.cell.empty { background: #fafafa; border-style: dashed; justify-content: center; align-items: center; color: #ccc; font-size: 12px; }
+.cell.empty:hover { background: #f5f5f5; }
+
+.cell .name { font-weight: 600; font-size: 12px; line-height: 1.3; margin-bottom: 2px; }
+.cell .spec { font-size: 10px; color: #999; line-height: 1.2; }
+.cell .loc-tag { font-size: 9px; color: #bbb; font-family: monospace; margin-top: 2px; }
+
+.cell .qty-badge {
+  position: absolute; top: 4px; right: 4px;
+  min-width: 18px; height: 18px; border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 700; padding: 0 5px;
+}
+.qty-0 { background: #f0f0f0; color: #bbb; }
+.qty-unchecked { background: #fff3cd; color: #856404; border: 1px solid #ffe58f; }
+.qty-low { background: #fff2e8; color: #d46b08; }
+.qty-ok { background: #f6ffed; color: #52c41a; border: 1px solid #b7eb8f; }
+.qty-full { background: #e6f7ff; color: #1677ff; }
+
+/* 弹窗 */
+.modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.35); z-index: 1000; justify-content: center; align-items: center; }
+.modal-overlay.show { display: flex; }
+.modal { background: #fff; border-radius: 12px; padding: 24px; width: 340px; max-width: 90%; box-shadow: 0 8px 30px rgba(0,0,0,0.15); }
+.modal h2 { font-size: 16px; margin-bottom: 4px; }
+.modal .spec-line { font-size: 12px; color: #888; margin-bottom: 12px; }
+.modal .info-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; border-bottom: 1px solid #f5f5f5; }
+.modal .info-row .label { color: #888; }
+.modal .info-row .value { font-weight: 500; }
+.modal .qty-section { display: flex; align-items: center; gap: 10px; margin: 14px 0; justify-content: center; }
+.modal .qty-section button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid #d9d9d9; background: #fff; font-size: 16px; cursor: pointer; }
+.modal .qty-section button:hover { background: #f0f5ff; border-color: #1677ff; color: #1677ff; }
+.modal .qty-section input { width: 60px; text-align: center; padding: 4px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 16px; font-weight: 600; }
+.modal .desc-text { font-size: 12px; color: #666; background: #fafafa; padding: 8px; border-radius: 6px; margin-top: 8px; }
+.modal .close { float: right; background: none; border: none; font-size: 20px; cursor: pointer; color: #999; }
+.modal .close:hover { color: #333; }
+.modal .field { width: 100%; padding: 8px 10px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 13px; }
+.modal .btn-primary { width: 100%; padding: 9px; border: none; border-radius: 6px; background: #1677ff; color: #fff; font-size: 14px; cursor: pointer; }
+.modal .btn-primary:hover { background: #4096ff; }
+.modal .btn-danger { flex: 1; padding: 8px; border: none; border-radius: 6px; background: #ff4d4f; color: #fff; font-size: 13px; cursor: pointer; }
+.modal .btn-danger:hover { background: #ff7875; }
+.modal .btn-plain { flex: 1; padding: 8px; border: 1px solid #d9d9d9; border-radius: 6px; background: #fff; color: #333; font-size: 13px; cursor: pointer; }
+.modal .btn-plain:hover { border-color: #1677ff; color: #1677ff; }
+.modal .form-col { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.modal .form-row { display: flex; gap: 8px; }
+.modal .form-row select { flex: 1; }
+
+.stats-bar { font-size: 12px; color: #999; margin-bottom: 14px; }
+
+/* AI 聊天 */
+.chat-fab {
+  position: fixed; right: 20px; bottom: 20px; width: 52px; height: 52px; border-radius: 50%;
+  background: #1677ff; color: #fff; border: none; font-size: 24px; cursor: pointer;
+  box-shadow: 0 4px 16px rgba(22,119,255,0.4); z-index: 900; transition: transform .15s;
+}
+.chat-fab:hover { transform: scale(1.08); }
+.chat-panel {
+  position: fixed; right: 20px; bottom: 84px; width: 360px; max-width: calc(100vw - 40px);
+  height: 520px; max-height: calc(100vh - 120px); background: #fff; border-radius: 14px;
+  display: none; flex-direction: column; box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+  z-index: 950; overflow: hidden;
+}
+.chat-panel.show { display: flex; }
+.chat-head {
+  display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: #1677ff; color: #fff;
+}
+.chat-head .title { font-size: 15px; font-weight: 600; flex: 1; }
+.chat-head .status { font-size: 11px; opacity: .85; }
+.chat-head button { background: none; border: none; color: #fff; font-size: 18px; cursor: pointer; }
+.chat-body { flex: 1; overflow-y: auto; padding: 12px; background: #f7f8fa; display: flex; flex-direction: column; gap: 8px; }
+.chat-msg { max-width: 85%; padding: 8px 12px; border-radius: 10px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+.chat-msg.user { align-self: flex-end; background: #1677ff; color: #fff; border-bottom-right-radius: 3px; }
+.chat-msg.ai { align-self: flex-start; background: #fff; color: #333; border: 1px solid #eee; border-bottom-left-radius: 3px; }
+.chat-msg.err { align-self: flex-start; background: #fff2f0; color: #cf1322; border: 1px solid #ffa39e; }
+.confirm-card {
+  align-self: center; width: 100%; background: #fffbe6; border: 1px solid #ffe58f; border-radius: 10px;
+  padding: 10px 12px; font-size: 13px; color: #613400;
+}
+.confirm-card .op { margin: 6px 0; font-weight: 600; color: #ad6800; }
+.confirm-card .btns { display: flex; gap: 8px; }
+.confirm-card button {
+  flex: 1; padding: 6px; border-radius: 6px; border: none; cursor: pointer; font-size: 13px;
+}
+.confirm-card .ok { background: #1677ff; color: #fff; }
+.confirm-card .ok:hover { background: #4096ff; }
+.confirm-card .no { background: #fff; color: #666; border: 1px solid #d9d9d9; }
+.chat-input { display: flex; gap: 8px; padding: 10px; border-top: 1px solid #eee; background: #fff; }
+.chat-input input { flex: 1; padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 20px; font-size: 13px; outline: none; }
+.chat-input input:focus { border-color: #1677ff; }
+.chat-input button { padding: 8px 16px; border: none; border-radius: 20px; background: #1677ff; color: #fff; font-size: 13px; cursor: pointer; }
+.chat-input button:disabled { background: #b8d3f8; cursor: not-allowed; }
+.chat-typing { align-self: flex-start; color: #999; font-size: 12px; padding: 4px 8px; }
+
+@media (max-width: 700px) {
+  body { padding: 10px; }
+  .grid { gap: 4px; }
+  .cell { padding: 6px 4px; min-height: 60px; }
+  .cell .name { font-size: 11px; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>电子元件库 <small id="updateInfo"></small></h1>
+</div>
+
+<div class="toolbar">
+  <input id="search" placeholder="搜索名称 / 型号..." oninput="render()">
+  <select id="filterCat" onchange="render()">
+    <option value="">全部分类</option>
+  </select>
+  <label style="font-size:12px;color:#888;display:flex;align-items:center;gap:4px">
+    <input type="checkbox" id="hideEmpty" onchange="render()"> 隐藏空格
+  </label>
+</div>
+
+<div class="stats-bar" id="statsBar"></div>
+<div id="boxesContainer"></div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <button class="close" onclick="closeModal()">&times;</button>
+    <h2 id="modalName"></h2>
+    <div class="spec-line" id="modalSpec"></div>
+    <div class="info-row"><span class="label">位置</span><span class="value" id="modalLoc"></span></div>
+    <div class="info-row"><span class="label">封装</span><span class="value" id="modalPkg"></span></div>
+    <div class="info-row"><span class="label">分类</span><span class="value" id="modalCat"></span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
+      <span style="font-size:13px;color:#888">数量</span>
+      <div class="qty-section">
+        <button onclick="adjQty(-1)">−</button>
+        <input id="modalQty" type="number" min="0" onchange="setQty()">
+        <button onclick="adjQty(1)">+</button>
+        <button onclick="adjQty(10)" style="width:auto;border-radius:6px;padding:0 10px;font-size:12px">+10</button>
+      </div>
+    </div>
+    <div class="desc-text" id="modalDesc"></div>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button class="btn-plain" onclick="openMoveModal()">移动到…</button>
+      <button class="btn-danger" onclick="deleteComp()">删除</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="addModal">
+  <div class="modal">
+    <button class="close" onclick="closeAddModal()">&times;</button>
+    <h2>新增元件</h2>
+    <div class="spec-line" id="addLoc"></div>
+    <div class="form-col">
+      <input class="field" id="addName" placeholder="名称 *">
+      <input class="field" id="addSpec" placeholder="规格 / 型号">
+      <input class="field" id="addPkg" placeholder="封装">
+      <div class="form-row">
+        <input class="field" id="addQty" type="number" min="0" value="1" style="width:90px">
+        <select class="field" id="addCat"></select>
+      </div>
+      <input class="field" id="addDesc" placeholder="用途说明">
+      <button class="btn-primary" onclick="submitAdd()">确认新增</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="moveModal">
+  <div class="modal">
+    <button class="close" onclick="closeMoveModal()">&times;</button>
+    <h2>移动元件</h2>
+    <div class="spec-line" id="moveName"></div>
+    <div class="form-col">
+      <select class="field" id="moveBox" onchange="moveBoxChanged()"></select>
+      <div class="form-row">
+        <select class="field" id="moveRow"></select>
+        <select class="field" id="moveCol"></select>
+      </div>
+      <button class="btn-primary" onclick="submitMove()">确认移动</button>
+    </div>
+  </div>
+</div>
+
+<button class="chat-fab" id="chatFab" onclick="toggleChat()" title="AI 助手">🤖</button>
+
+<div class="chat-panel" id="chatPanel">
+  <div class="chat-head">
+    <span class="title">AI 库存助手</span>
+    <span class="status" id="chatStatus"></span>
+    <button onclick="toggleChat()">&times;</button>
+  </div>
+  <div class="chat-body" id="chatBody">
+    <div class="chat-msg ai">你好！我是库存助手。可以问我「有没有 1N4007」「哪些快用完了」，或者直接说「入库 5 个 10k 电阻」。</div>
+  </div>
+  <div class="chat-input">
+    <input id="chatInput" placeholder="问问库存…" onkeydown="if(event.key==='Enter')sendChat()">
+    <button id="chatSend" onclick="sendChat()">发送</button>
+  </div>
+</div>
+
+<script>
+let data = null;
+let currentId = null;
+
+async function load() {
+  const r = await fetch("/api/data");
+  data = await r.json();
+  const total = data.components.reduce((s, c) => s + (c.qty > 0 ? c.qty : 0), 0);
+  const hasQty = data.components.filter(c => c.qty > 0).length;
+  const unchecked = data.components.filter(c => c.qty === -1).length;
+  document.getElementById("updateInfo").textContent =
+    data.components.length + "种 · " + total + "个 · 已使用" + hasQty + "格" +
+    (unchecked > 0 ? " · 未盘点" + unchecked + "种" : "");
+
+  const sel = document.getElementById("filterCat");
+  sel.innerHTML = '<option value="">全部分类</option>';
+  data.categories.forEach(c => { sel.innerHTML += `<option value="${c.id}">${c.name}</option>`; });
+  render();
+}
+
+function render() {
+  const kw = document.getElementById("search").value.trim().toLowerCase();
+  const cat = document.getElementById("filterCat").value;
+  const hideEmpty = document.getElementById("hideEmpty").checked;
+
+  // 按盒分组
+  const byBox = {};
+  data.components.forEach(c => {
+    if (cat && c.category_id != cat) return;
+    if (kw && ![c.name, c.spec, c.desc].some(v => (v||"").toLowerCase().includes(kw))) return;
+    byBox[c.box_id] = byBox[c.box_id] || [];
+    byBox[c.box_id].push(c);
+  });
+
+  const bmap = {};
+  data.boxes.forEach(b => { bmap[b.id] = b; });
+
+  const container = document.getElementById("boxesContainer");
+  container.innerHTML = "";
+
+  data.boxes.forEach(box => {
+    const list = byBox[box.id] || [];
+    const boxDiv = document.createElement("div");
+    boxDiv.className = "box-section";
+
+    const occupied = list.filter(c => c.qty > 0).length;
+    boxDiv.innerHTML = `<div class="box-title">
+      ${box.name} <span class="badge">${box.rows}×${box.cols} · ${list.length}格占用</span>
+    </div>`;
+
+    for (let r = 1; r <= box.rows; r++) {
+      const grid = document.createElement("div");
+      grid.className = "grid";
+      grid.style.gridTemplateColumns = `repeat(${box.cols}, 1fr)`;
+
+      for (let c = 1; c <= box.cols; c++) {
+        const comp = list.find(x => x.row_pos === r && x.col_pos === c);
+
+        if (!comp) {
+          if (hideEmpty) continue;
+          const empty = document.createElement("div");
+          empty.className = "cell empty";
+          empty.innerHTML = `<span>盒${box.id}-${r}-${c}</span>`;
+          empty.onclick = () => openAddModal(box.id, r, c);
+          grid.appendChild(empty);
+          continue;
+        }
+
+        if (hideEmpty && comp.qty === 0) continue;
+
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        const qtyCls = comp.qty === -1 ? "qty-unchecked" : comp.qty === 0 ? "qty-0" : comp.qty < 5 ? "qty-low" : comp.qty < 50 ? "qty-ok" : "qty-full";
+        const qtyText = comp.qty === -1 ? "未盘" : comp.qty;
+        cell.innerHTML = `
+          <div class="qty-badge ${qtyCls}">${qtyText}</div>
+          <div class="name">${comp.name}</div>
+          <div class="spec">${comp.spec||""}</div>
+          <div class="loc-tag">盒${comp.box_id}-行${comp.row_pos}-列${comp.col_pos}</div>
+        `;
+        cell.onclick = () => openModal(comp);
+        grid.appendChild(cell);
+      }
+
+      if (!hideEmpty || grid.children.length > 0) {
+        // 行标
+        const wrap = document.createElement("div");
+        wrap.style.display = "flex";
+        wrap.style.alignItems = "flex-start";
+        wrap.style.gap = "6px";
+
+        const label = document.createElement("div");
+        label.style.cssText = "width:20px;flex-shrink:0;font-size:11px;color:#bbb;padding-top:8px;text-align:right";
+        label.textContent = "行" + r;
+        wrap.appendChild(label);
+        wrap.appendChild(grid);
+        boxDiv.appendChild(wrap);
+      }
+    }
+
+    container.appendChild(boxDiv);
+  });
+
+  const hidden = data.components.length - Object.values(byBox).flat().length;
+  document.getElementById("statsBar").textContent =
+    (kw ? "搜索 \"" + kw + "\" · " : "") +
+    "显示 " + Object.values(byBox).flat().length + " 种" +
+    (hidden > 0 ? " (" + hidden + " 种被筛掉)" : "");
+}
+
+let modalComp = null;
+function openModal(c) {
+  modalComp = c;
+  currentId = c.id;
+  document.getElementById("modalName").textContent = c.name;
+  document.getElementById("modalSpec").textContent = c.spec || "-";
+  document.getElementById("modalLoc").textContent = "盒" + c.box_id + "-行" + c.row_pos + "-列" + c.col_pos;
+  document.getElementById("modalPkg").textContent = c.package || "-";
+  const cat = data.categories.find(x => x.id === c.category_id);
+  document.getElementById("modalCat").textContent = cat ? cat.name : "-";
+  const qtyInput = document.getElementById("modalQty");
+  if (c.qty === -1) {
+    qtyInput.value = "";
+    qtyInput.placeholder = "未盘点，调整后生效";
+  } else {
+    qtyInput.value = c.qty;
+    qtyInput.placeholder = "";
+  }
+  document.getElementById("modalDesc").textContent = c.desc || "";
+  document.getElementById("modal").classList.add("show");
+}
+
+function closeModal() {
+  document.getElementById("modal").classList.remove("show");
+  modalComp = null;
+  currentId = null;
+}
+
+async function updateQty(id, qty) {
+  const p = new URLSearchParams({ id, qty });
+  const r = await fetch("/api/update", { method: "POST", body: p });
+  const res = await r.json();
+  if (res.ok) {
+    const c = data.components.find(x => x.id === id);
+    if (c) c.qty = qty;
+    if (modalComp && modalComp.id === id) modalComp.qty = qty;
+  }
+  render();
+}
+
+async function adjQty(delta) {
+  const inp = document.getElementById("modalQty");
+  const v = parseInt(inp.value) || 0;
+  const newQty = Math.max(0, v + delta);
+  inp.value = newQty;
+  await updateQty(currentId, newQty);
+}
+
+async function setQty() {
+  const inp = document.getElementById("modalQty");
+  const v = parseInt(inp.value);
+  if (!isNaN(v) && v >= 0) {
+    await updateQty(currentId, v);
+  }
+}
+
+// ===== 新增 / 删除 / 移动 =====
+let addTarget = null;   // {box_id, row_pos, col_pos}
+let moveTarget = null;  // 被移动的元件
+
+function openAddModal(boxId, row, col) {
+  addTarget = { box_id: boxId, row_pos: row, col_pos: col };
+  document.getElementById("addLoc").textContent = "位置: 盒" + boxId + "-行" + row + "-列" + col;
+  const sel = document.getElementById("addCat");
+  sel.innerHTML = "";
+  data.categories.forEach(c => { sel.innerHTML += `<option value="${c.id}">${c.name}</option>`; });
+  document.getElementById("addName").value = "";
+  document.getElementById("addSpec").value = "";
+  document.getElementById("addPkg").value = "";
+  document.getElementById("addQty").value = 1;
+  document.getElementById("addDesc").value = "";
+  document.getElementById("addModal").classList.add("show");
+  document.getElementById("addName").focus();
+}
+
+function closeAddModal() {
+  document.getElementById("addModal").classList.remove("show");
+  addTarget = null;
+}
+
+async function submitAdd() {
+  const name = document.getElementById("addName").value.trim();
+  if (!name) { alert("请输入元件名称"); return; }
+  if (!addTarget) { alert("缺少目标位置"); return; }
+  const p = new URLSearchParams({
+    name,
+    spec: document.getElementById("addSpec").value.trim(),
+    package: document.getElementById("addPkg").value.trim(),
+    qty: document.getElementById("addQty").value,
+    box_id: addTarget.box_id,
+    row_pos: addTarget.row_pos,
+    col_pos: addTarget.col_pos,
+    category_id: document.getElementById("addCat").value,
+    desc: document.getElementById("addDesc").value.trim(),
+  });
+  const r = await fetch("/api/add", { method: "POST", body: p });
+  const res = await r.json();
+  if (res.ok) {
+    closeAddModal();
+    await load();
+  } else {
+    alert(res.error || "新增失败");
+  }
+}
+
+function openMoveModal() {
+  moveTarget = modalComp;
+  document.getElementById("moveName").textContent =
+    modalComp.name + "  ·  当前: 盒" + modalComp.box_id + "-行" + modalComp.row_pos + "-列" + modalComp.col_pos;
+  const sel = document.getElementById("moveBox");
+  sel.innerHTML = "";
+  data.boxes.forEach(b => { sel.innerHTML += `<option value="${b.id}">${b.name}</option>`; });
+  sel.value = modalComp.box_id;
+  moveBoxChanged();
+  document.getElementById("moveModal").classList.add("show");
+}
+
+function closeMoveModal() {
+  document.getElementById("moveModal").classList.remove("show");
+  moveTarget = null;
+}
+
+function moveBoxChanged() {
+  const box = data.boxes.find(b => b.id == document.getElementById("moveBox").value);
+  const rowSel = document.getElementById("moveRow");
+  const colSel = document.getElementById("moveCol");
+  rowSel.innerHTML = "";
+  colSel.innerHTML = "";
+  for (let r = 1; r <= box.rows; r++) rowSel.innerHTML += `<option value="${r}">行${r}</option>`;
+  for (let c = 1; c <= box.cols; c++) colSel.innerHTML += `<option value="${c}">列${c}</option>`;
+}
+
+async function submitMove() {
+  if (!moveTarget) { alert("缺少目标元件"); return; }
+  const p = new URLSearchParams({
+    id: moveTarget.id,
+    box_id: document.getElementById("moveBox").value,
+    row_pos: document.getElementById("moveRow").value,
+    col_pos: document.getElementById("moveCol").value,
+  });
+  const r = await fetch("/api/move", { method: "POST", body: p });
+  const res = await r.json();
+  if (res.ok) {
+    closeMoveModal();
+    closeModal();
+    await load();
+  } else {
+    alert(res.error || "移动失败");
+  }
+}
+
+async function deleteComp() {
+  if (!modalComp) return;
+  if (!confirm(`确定删除「${modalComp.name}」？此操作不可撤销（可先备份）。`)) return;
+  const p = new URLSearchParams({ id: modalComp.id });
+  const r = await fetch("/api/delete", { method: "POST", body: p });
+  const res = await r.json();
+  if (res.ok) {
+    closeModal();
+    await load();
+  } else {
+    alert(res.error || "删除失败");
+  }
+}
+
+document.getElementById("modal").onclick = e => {
+  if (e.target === document.getElementById("modal")) closeModal();
+};
+document.getElementById("addModal").onclick = e => {
+  if (e.target === document.getElementById("addModal")) closeAddModal();
+};
+document.getElementById("moveModal").onclick = e => {
+  if (e.target === document.getElementById("moveModal")) closeMoveModal();
+};
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { closeModal(); closeAddModal(); closeMoveModal(); }
+});
+
+// ===== AI 聊天 =====
+let chatMessages = [];       // 发给服务端的消息历史(不含 system)
+let pendingConfirm = null;   // 待确认的写操作 {name,args,tool_call_id,display}
+let confirmMessages = null;  // 发起确认时的消息快照
+let chatBusy = false;
+
+async function checkAiStatus() {
+  try {
+    const s = await (await fetch("/api/ai-status")).json();
+    document.getElementById("chatStatus").textContent = s.configured ? "已连接" : "未配置";
+  } catch (e) { /* 忽略 */ }
+}
+
+function toggleChat() {
+  const panel = document.getElementById("chatPanel");
+  panel.classList.toggle("show");
+  if (panel.classList.contains("show")) document.getElementById("chatInput").focus();
+}
+
+function appendChatMsg(role, text) {
+  const body = document.getElementById("chatBody");
+  const div = document.createElement("div");
+  div.className = "chat-msg " + role;
+  div.textContent = text;
+  body.appendChild(div);
+  body.scrollTop = body.scrollHeight;
+  return div;
+}
+
+function scrollChat() {
+  const body = document.getElementById("chatBody");
+  body.scrollTop = body.scrollHeight;
+}
+
+function showConfirmCard(display) {
+  const body = document.getElementById("chatBody");
+  const card = document.createElement("div");
+  card.className = "confirm-card";
+  card.innerHTML = `
+    <div style="font-size:12px">🤖 想执行以下操作，需要你确认：</div>
+    <div class="op"></div>
+    <div class="btns">
+      <button class="ok" onclick="confirmOp()">确认执行</button>
+      <button class="no" onclick="cancelOp()">取消</button>
+    </div>`;
+  card.querySelector(".op").textContent = display;
+  body.appendChild(card);
+  body.scrollTop = body.scrollHeight;
+}
+
+async function chatRequest(messages, confirm) {
+  const payload = { messages };
+  if (confirm) payload.confirm = confirm;
+  const resp = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!resp.ok) return { error: "HTTP " + resp.status };
+  // 流式读取 SSE: data: {json}\n\n
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  let aiBubble = null;
+  let rendered = false;
+  const result = { messages: null, reply: null, need_confirm: null, error: null, rendered: false };
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line.startsWith("data:")) continue;
+      let ev;
+      try { ev = JSON.parse(line.slice(5).trim()); } catch (e) { continue; }
+      if (ev.type === "text") {
+        if (!aiBubble) aiBubble = appendChatMsg("ai", "");
+        aiBubble.textContent += ev.content;
+        rendered = true;
+        scrollChat();
+      } else if (ev.type === "done") {
+        result.reply = ev.reply;
+        result.messages = ev.messages;
+      } else if (ev.type === "need_confirm") {
+        result.need_confirm = ev;
+        result.messages = ev.messages;
+      } else if (ev.type === "error") {
+        result.error = ev.error;
+      }
+    }
+  }
+  result.rendered = rendered;
+  return result;
+}
+
+async function handleChatResponse(res) {
+  if (res.error) {
+    appendChatMsg("err", res.error);
+    return;
+  }
+  if (res.messages) chatMessages = res.messages;  // 服务端处理后的消息快照
+  if (res.need_confirm) {
+    pendingConfirm = res.need_confirm;
+    confirmMessages = res.messages;
+    showConfirmCard(res.need_confirm.display);
+  } else if (!res.rendered) {
+    // 流式阶段没有任何文本(空回复等), 兜底渲染
+    appendChatMsg("ai", res.reply || "(无回复)");
+  }
+}
+
+function setChatBusy(b) {
+  chatBusy = b;
+  document.getElementById("chatSend").disabled = b;
+  document.getElementById("chatInput").disabled = b;
+}
+
+async function sendChat() {
+  if (chatBusy) return;
+  const inp = document.getElementById("chatInput");
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = "";
+  appendChatMsg("user", text);
+  chatMessages.push({ role: "user", content: text });
+  setChatBusy(true);
+  try {
+    await handleChatResponse(await chatRequest(chatMessages, null));
+  } catch (e) {
+    appendChatMsg("err", "请求失败: " + e.message);
+  } finally {
+    setChatBusy(false);
+  }
+}
+
+async function confirmOp() {
+  if (chatBusy || !pendingConfirm) return;
+  setChatBusy(true);
+  try {
+    const confirm = {
+      name: pendingConfirm.name,
+      args: pendingConfirm.args,
+      tool_call_id: pendingConfirm.tool_call_id,
+    };
+    pendingConfirm = null;
+    document.querySelector(".confirm-card")?.remove();
+    await handleChatResponse(await chatRequest(confirmMessages, confirm));
+  } catch (e) {
+    appendChatMsg("err", "请求失败: " + e.message);
+  } finally {
+    setChatBusy(false);
+  }
+}
+
+async function cancelOp() {
+  if (chatBusy || !pendingConfirm) return;
+  setChatBusy(true);
+  try {
+    const confirm = {
+      name: pendingConfirm.name,
+      args: pendingConfirm.args,
+      tool_call_id: pendingConfirm.tool_call_id,
+      cancelled: true,
+    };
+    pendingConfirm = null;
+    document.querySelector(".confirm-card")?.remove();
+    await handleChatResponse(await chatRequest(confirmMessages, confirm));
+  } catch (e) {
+    appendChatMsg("err", "请求失败: " + e.message);
+  } finally {
+    setChatBusy(false);
+  }
+}
+
+checkAiStatus();
+load();
+</script>
+</body>
+</html>

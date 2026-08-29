@@ -1,0 +1,12 @@
+# 数据库（不提交）
+inventory.db
+
+# AI 密钥（含 API key，勿提交）
+ai_config.json
+
+# 备份
+backups/
+
+# Python 缓存
+__pycache__/
+*.pyc
